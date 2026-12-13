@@ -18,10 +18,20 @@ jobs:
   actionpack:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    container: ruby:3.3-bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every Ruby actionpack 7.2 supports (required_ruby_version >= 3.1).
+        ruby: ["3.1", "3.2", "3.3"]
+    container: ruby:${{ matrix.ruby }}-bookworm
+    # mem_cache_store_test.rb skips itself without a memcached server.
+    services:
+      memcached:
+        image: memcached:1.6-alpine
     env:
       BUNDLE_WITHOUT: "db:job:cable:doc:rubocop:mdl:lint"
       BUNDLE_JOBS: "4"
+      MEMCACHE_SERVERS: "memcached:11211"
     steps:
       - uses: actions/checkout@v4
 
@@ -53,10 +63,12 @@ jobs:
         run: bundle _2.5.4_ exec ruby -w -Itest -Iapp/controllers test/controllers/blobs/proxy_controller_test.rb
 
       - name: Build gem
+        if: ${{ matrix.ruby == '3.3' }}
         working-directory: actionpack
         run: gem build actionpack.gemspec
 
       - name: Upload gem
+        if: ${{ matrix.ruby == '3.3' }}
         uses: actions/upload-artifact@v4
         with:
           name: actionpack-gem
