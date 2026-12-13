@@ -23,7 +23,13 @@ jobs:
       matrix:
         # Rubies actionpack 7.1 supports whose official images still install:
         # 2.7/3.0 only ship on bullseye, whose security archive now 404s.
-        ruby: ["3.1", "3.2", "3.3"]
+        ruby: ["3.1", "3.2", "3.3", "3.4"]
+        rack: [""]
+        # Upstream's Buildkite also runs Action Pack against rack 2 and rack 3.0
+        # (the Gemfile reads RACK; Bundler re-resolves rack/rack-session).
+        include:
+          - { ruby: "3.3", rack: "~> 2.0" }
+          - { ruby: "3.3", rack: "~> 3.0.0" }
     container: ruby:${{ matrix.ruby }}-bookworm
     # mem_cache_store_test.rb skips itself without a memcached server.
     services:
@@ -43,7 +49,10 @@ jobs:
           apt-get install -y --no-install-recommends libvips42 imagemagick libsqlite3-dev libyaml-dev firefox-esr
 
       - name: Bundle install
+        env:
+          RACK_REQ: ${{ matrix.rack }}
         run: |
+          if [ -n "$RACK_REQ" ]; then echo "RACK=$RACK_REQ" >> "$GITHUB_ENV"; export RACK="$RACK_REQ"; fi
           gem install bundler -v 2.3.22
           bundle _2.3.22_ install
 
@@ -65,17 +74,17 @@ jobs:
       # On 3.1 Bundler re-resolves away from Gemfile.lock and the Active
       # Storage dummy app fails to boot (sprockets vs propshaft), so 3.2/3.3 only.
       - name: Test Active Storage proxy controller
-        if: ${{ inputs.test-files == '' && matrix.ruby != '3.1' }}
+        if: ${{ inputs.test-files == '' && matrix.ruby != '3.1' && matrix.rack == '' }}
         working-directory: activestorage
         run: bundle _2.3.22_ exec ruby -w -Itest -Iapp/controllers test/controllers/blobs/proxy_controller_test.rb
 
       - name: Build gem
-        if: ${{ matrix.ruby == '3.3' }}
+        if: ${{ matrix.ruby == '3.3' && matrix.rack == '' }}
         working-directory: actionpack
         run: gem build actionpack.gemspec
 
       - name: Upload gem
-        if: ${{ matrix.ruby == '3.3' }}
+        if: ${{ matrix.ruby == '3.3' && matrix.rack == '' }}
         uses: actions/upload-artifact@v4
         with:
           name: actionpack-gem
