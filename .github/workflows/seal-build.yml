@@ -25,10 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # firefox-esr: the system-testing tests start a headless Firefox (selenium-manager fetches geckodriver).
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends libvips42 imagemagick libsqlite3-dev libyaml-dev
+          apt-get install -y --no-install-recommends libvips42 imagemagick libsqlite3-dev libyaml-dev firefox-esr
 
       - name: Bundle install
         run: |
