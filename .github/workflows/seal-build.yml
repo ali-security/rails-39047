@@ -53,7 +53,8 @@ jobs:
           TEST_FILES: ${{ inputs.test-files }}
           # On Ruby 3.1 the two Firefox-capability DriverTest cases fail on
           # unpatched v7.1.5.1 too (remote.active-protocols 1 vs 3); skip only those there.
-          TESTOPTS: ${{ matrix.ruby == '3.1' && '--exclude=/test_define_extra_capabilities_using_(headless_)?firefox/' || '' }}
+          # (rake passes TESTOPTS to sh unquoted, so the regexp avoids parentheses.)
+          TESTOPTS: ${{ matrix.ruby == '3.1' && '--exclude=/test_define_extra_capabilities_using_.*firefox/' || '' }}
         run: |
           if [ -n "$TEST_FILES" ]; then
             bundle _2.3.22_ exec ruby -w -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' $TEST_FILES
