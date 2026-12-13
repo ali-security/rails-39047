@@ -1,0 +1,63 @@
+# Seal: Rails runs its test suite on Buildkite, not GitHub Actions. This
+# workflow runs the Action Pack suite on the fork, plus the Active Storage
+# proxy controller test that the session-cookie fixes touch, and builds the
+# actionpack gem the way tools/releaser does (gem build actionpack.gemspec).
+name: seal-build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      test-files:
+        description: "Space-separated test files relative to actionpack/ (empty runs the full suite)"
+        required: false
+        default: ""
+
+jobs:
+  actionpack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: ruby:3.3-bookworm
+    env:
+      BUNDLE_WITHOUT: "db:job:cable:doc:rubocop:mdl:lint"
+      BUNDLE_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends libvips42 imagemagick libsqlite3-dev libyaml-dev
+
+      - name: Bundle install
+        run: |
+          gem install bundler -v 2.5.4
+          bundle _2.5.4_ install
+
+      - name: Test Action Pack
+        working-directory: actionpack
+        env:
+          TEST_FILES: ${{ inputs.test-files }}
+        run: |
+          if [ -n "$TEST_FILES" ]; then
+            bundle _2.5.4_ exec ruby -w -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' $TEST_FILES
+          else
+            bundle _2.5.4_ exec rake test
+          fi
+
+      - name: Test Active Storage proxy controller
+        if: ${{ inputs.test-files == '' }}
+        working-directory: activestorage
+        run: bundle _2.5.4_ exec ruby -w -Itest -Iapp/controllers test/controllers/blobs/proxy_controller_test.rb
+
+      - name: Build gem
+        working-directory: actionpack
+        run: gem build actionpack.gemspec
+
+      - name: Upload gem
+        uses: actions/upload-artifact@v4
+        with:
+          name: actionpack-gem
+          path: actionpack/actionpack-*.gem
+          if-no-files-found: error
