@@ -21,9 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # actionpack 7.2 supports Ruby >= 3.1, but the repo Gemfile.lock's
-        # sass-embedded 1.77.4 (dartsass-rails, ungrouped) fails to build on 3.1.
-        ruby: ["3.2", "3.3", "3.4"]
+        ruby: ["3.1", "3.2", "3.3", "3.4"]
         rack: [""]
         # Upstream's Buildkite also runs Action Pack against rack 2 and rack 3.0
         # (the Gemfile reads RACK; Bundler re-resolves rack/rack-session).
@@ -53,6 +51,9 @@ jobs:
           RACK_REQ: ${{ matrix.rack }}
         run: |
           if [ -n "$RACK_REQ" ]; then echo "RACK=$RACK_REQ" >> "$GITHUB_ENV"; export RACK="$RACK_REQ"; fi
+          # The repo Gemfile.lock's sass-embedded 1.77.4 (from dartsass-rails, which
+          # Action Pack doesn't use) needs Ruby >= 3.2, so the 3.1 leg leaves it out.
+          if [ "${{ matrix.ruby }}" = "3.1" ]; then sed -i '/^gem "dartsass-rails"/d' Gemfile; fi
           gem install bundler -v 2.5.4
           bundle _2.5.4_ install
 
