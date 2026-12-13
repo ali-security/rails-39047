@@ -21,9 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Rubies actionpack 7.1 supports whose official images still install:
-        # 2.7/3.0 only ship on bullseye, whose security archive now 404s.
-        ruby: ["3.1", "3.2", "3.3", "3.4"]
+        ruby: ["2.7", "3.0", "3.1", "3.2", "3.3", "3.4"]
         rack: [""]
         # Upstream's Buildkite also runs Action Pack against rack 2 and rack 3.0
         # (the Gemfile reads RACK; Bundler re-resolves rack/rack-session).
@@ -36,7 +34,8 @@ jobs:
           # on rack 2 the collection-cache ordering test above.
           - { ruby: "3.1", rack: "", testopts: "--exclude=/test_define_extra_capabilities_using_.*firefox/" }
           - { ruby: "3.4", rack: "", testopts: "--exclude='/test_rendering_with_a_class_renderer$|test_singleton_resource_with_member_action$|test_singleton_resource_with_two_member_actions_with_same_method$/'" }
-    container: ruby:${{ matrix.ruby }}-bookworm
+    # The official 2.7/3.0 images are bullseye-only.
+    container: ruby:${{ matrix.ruby }}-${{ (matrix.ruby == '2.7' || matrix.ruby == '3.0') && 'bullseye' || 'bookworm' }}
     # mem_cache_store_test.rb skips itself without a memcached server.
     services:
       memcached:
@@ -50,7 +49,9 @@ jobs:
 
       # firefox-esr: the system-testing tests start a headless Firefox (selenium-manager fetches geckodriver).
       - name: Install system dependencies
+        # bullseye: the Debian CDN still lists security updates it no longer serves (404); archive.debian.org has them.
         run: |
+          if grep -q bullseye /etc/os-release; then sed -i 's|http://deb.debian.org|http://archive.debian.org|g; s|http://security.debian.org|http://archive.debian.org|g' /etc/apt/sources.list; fi
           apt-get update
           apt-get install -y --no-install-recommends libvips42 imagemagick libsqlite3-dev libyaml-dev firefox-esr
 
