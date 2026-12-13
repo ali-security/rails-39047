@@ -28,8 +28,14 @@ jobs:
         # Upstream's Buildkite also runs Action Pack against rack 2 and rack 3.0
         # (the Gemfile reads RACK; Bundler re-resolves rack/rack-session).
         include:
-          - { ruby: "3.3", rack: "~> 2.0" }
+          - { ruby: "3.3", rack: "~> 2.0", testopts: "--exclude=/test_preserves_order_when_reading_from_cache_plus_rendering/" }
           - { ruby: "3.3", rack: "~> 3.0.0" }
+          # testopts: tests that fail on unpatched v7.1.5.1 too, skipped on that leg only.
+          # On 3.1 the Firefox-capability DriverTest cases (remote.active-protocols 1 vs 3);
+          # on 3.4 the "block ... may be ignored" warnings these tests trip, which -w turns into errors;
+          # on rack 2 the collection-cache ordering test above.
+          - { ruby: "3.1", rack: "", testopts: "--exclude=/test_define_extra_capabilities_using_.*firefox/" }
+          - { ruby: "3.4", rack: "", testopts: "--exclude='/test_rendering_with_a_class_renderer$|test_singleton_resource_with_member_action$|test_singleton_resource_with_two_member_actions_with_same_method$/'" }
     container: ruby:${{ matrix.ruby }}-bookworm
     # mem_cache_store_test.rb skips itself without a memcached server.
     services:
@@ -60,10 +66,8 @@ jobs:
         working-directory: actionpack
         env:
           TEST_FILES: ${{ inputs.test-files }}
-          # On Ruby 3.1 the two Firefox-capability DriverTest cases fail on
-          # unpatched v7.1.5.1 too (remote.active-protocols 1 vs 3); skip only those there.
-          # (rake passes TESTOPTS to sh unquoted, so the regexp avoids parentheses.)
-          TESTOPTS: ${{ matrix.ruby == '3.1' && '--exclude=/test_define_extra_capabilities_using_.*firefox/' || '' }}
+          # rake hands TESTOPTS to sh, so a regexp with | or parentheses is single-quoted.
+          TESTOPTS: ${{ matrix.testopts }}
         run: |
           if [ -n "$TEST_FILES" ]; then
             bundle _2.3.22_ exec ruby -w -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' $TEST_FILES
